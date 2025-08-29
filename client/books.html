@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Books</title>
+</head>
+<body>
+  <h1>Available Books</h1>
+  <div id="book-list"></div>
+
+  <script>
+    const API_URL = "http://localhost:5000";
+    const userId = localStorage.getItem("userId");
+
+    async function loadBooks() {
+      const res = await fetch(`${API_URL}/books`);
+      const books = await res.json();
+
+      const container = document.getElementById("book-list");
+      container.innerHTML = "";
+
+      books.forEach(book => {
+        const div = document.createElement("div");
+        div.innerHTML = `
+          <p>${book.title} - ${book.genre}</p>
+          <button onclick="lendBook(${book.id})">Lend</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function lendBook(bookId) {
+      const res = await fetch(`${API_URL}/lend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, bookId })
+      });
+      const data = await res.json();
+      alert(data.message || "Book lended!");
+    }
+
+    loadBooks();
+  </script>
+</body>
+</html>

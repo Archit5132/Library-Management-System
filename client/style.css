@@ -1,0 +1,11 @@
+body, html, #root { height:100%; margin:0; font-family:Arial, Helvetica, sans-serif; }
+.app-bg { background: linear-gradient(180deg, #d9f0ff, #e6f7ff); min-height:100vh; padding:20px; }
+.center-card { max-width:420px; margin:40px auto; background:white; padding:24px; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.08); }
+.logo-centered { text-align:center; margin-bottom:12px; }
+.logo-centered img{ width:100px; height:100px; }
+.book-grid{ display:grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap:16px; }
+.card{ background:white; padding:12px; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,0.06); }
+input{ display:block; width:100%; margin:8px 0; padding:8px; border-radius:6px; border:1px solid #ddd; }
+button{ padding:8px 10px; border-radius:6px; cursor:pointer; }
+.nav{ padding:12px; display:flex; justify-content:space-between; align-items:center; }
+.cart-btn{ padding:8px 12px; border-radius:8px; }

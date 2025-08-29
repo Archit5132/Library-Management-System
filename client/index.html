@@ -1,0 +1,217 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Library System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: Arial, sans-serif; background-color: #cce6ff; margin:0; padding:0;}
+    .center-card { background:white; padding:20px; border-radius:10px; width:300px; margin:80px auto; box-shadow:0 0 10px rgba(0,0,0,0.1);}
+    .logo-centered { text-align:center; margin-bottom:10px;}
+    input { width:100%; padding:8px; margin:6px 0; border-radius:4px; border:1px solid #ccc;}
+    button { padding:8px 12px; margin-top:6px; cursor:pointer; border:none; background:#007bff; color:white; border-radius:4px;}
+    button:hover { background:#0056b3;}
+    .book-grid { display:flex; flex-wrap:wrap; gap:10px; }
+    .card { padding:10px; border:1px solid #eee; border-radius:6px; width:150px; text-align:center; background:white;}
+    .nav { display:flex; justify-content:space-between; align-items:center; padding:10px; background:#007bff; color:white;}
+    .cart-btn { background:#28a745;}
+  </style>
+</head>
+<body>
+
+<div class="app-bg">
+  <!-- Auth card -->
+  <div class="center-card" id="auth-card">
+    <div class="logo-centered"><img src="logo.png" alt="logo" width="80"/></div>
+    <div id="auth-forms"></div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboard" style="display:none;">
+    <div class="nav">
+      <div id="welcome"></div>
+      <div>
+        <button id="view-cart" class="cart-btn">Cart (0)</button>
+        <button id="logout">Logout</button>
+      </div>
+    </div>
+    <div id="content" style="padding:16px;"></div>
+    <div id="cart-section" style="padding:16px;"></div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000';
+let currentUser = null;
+let cart = [];
+
+function el(tag, attrs={}, txt=''){ const e=document.createElement(tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(txt) e.textContent = txt; return e; }
+
+// Show Login Form
+function showLogin(){
+  const container = document.getElementById('auth-forms'); container.innerHTML='';
+  container.appendChild(el('h2',{},'Login'));
+  const err = el('div', {id:'auth-err'}); container.appendChild(err);
+  const email = el('input',{placeholder:'Email', id:'login-email'}); container.appendChild(email);
+  const pwd = el('input',{placeholder:'Password', id:'login-pwd', type:'password'}); container.appendChild(pwd);
+  const btn = el('button',{},'Login'); 
+  btn.onclick=async ()=>{
+    err.textContent='';
+    try {
+      const res = await fetch(API+'/auth/login',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({email:email.value,password:pwd.value})
+      });
+      const j = await res.json();
+      if(!res.ok){ err.textContent = j.msg || 'Login failed'; return; }
+      currentUser = j.user; startDashboard();
+    } catch(e){ err.textContent='Error connecting to server'; console.error(e);}
+  };
+  container.appendChild(btn);
+  const switcher = el('div',{},'No account? '); 
+  const sLink=el('a', {href:'#'},'Sign up'); 
+  sLink.onclick=(e)=>{ e.preventDefault(); showSignup(); }; 
+  switcher.appendChild(sLink); 
+  container.appendChild(switcher);
+}
+
+// Show Signup Form
+function showSignup(){
+  const container = document.getElementById('auth-forms'); container.innerHTML='';
+  container.appendChild(el('h2',{},'Sign Up'));
+  const err = el('div', {id:'auth-err'}); container.appendChild(err);
+  const name = el('input',{placeholder:'Name', id:'su-name'}); container.appendChild(name);
+  const email = el('input',{placeholder:'Email', id:'su-email'}); container.appendChild(email);
+  const pwd = el('input',{placeholder:'Password', id:'su-pwd', type:'password'}); container.appendChild(pwd);
+  const btn = el('button',{},'Create Account'); 
+  btn.onclick=async ()=>{
+    err.textContent='';
+    try {
+      const res = await fetch(API+'/auth/signup',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:name.value,email:email.value,password:pwd.value})
+      });
+      const j = await res.json();
+      if(!res.ok){ err.textContent = j.msg || 'Signup failed'; return; }
+      currentUser = j.user; startDashboard();
+    } catch(e){ err.textContent='Error connecting to server'; console.error(e);}
+  };
+  container.appendChild(btn);
+  const switcher = el('div',{},'Have account? '); 
+  const sLink=el('a', {href:'#'},'Login'); 
+  sLink.onclick=(e)=>{ e.preventDefault(); showLogin(); }; 
+  switcher.appendChild(sLink); 
+  container.appendChild(switcher);
+}
+
+// Dashboard
+async function startDashboard(){
+  document.getElementById('auth-card').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+  document.getElementById('welcome').textContent = 'Welcome, '+currentUser.name;
+  document.getElementById('logout').onclick=()=>{ location.reload(); };
+  document.getElementById('view-cart').onclick=()=>{ document.getElementById('cart-section').scrollIntoView({behavior:'smooth'}); };
+  await loadBooks();
+  await loadBorrows();
+  renderCart();
+}
+
+// Load books
+async function loadBooks(){
+  try {
+    const r = await fetch(API+'/books'); const j = await r.json();
+    const books = j.books || [];
+    const genres = {};
+    books.forEach(b=>{ genres[b.genre]=genres[b.genre]||[]; genres[b.genre].push(b); });
+    const content = document.getElementById('content'); content.innerHTML='';
+    for(const g of Object.keys(genres)){
+      content.appendChild(el('h3',{},g));
+      const grid = el('div', {class:'book-grid'});
+      genres[g].forEach(b=>{
+        const card = el('div', {class:'card'});
+        card.appendChild(el('h4',{},b.title));
+        card.appendChild(el('div',{},b.author||''));
+        const btnWrap = el('div');
+        if(b.available) {
+          const btn = el('button',{},'Add to cart'); btn.onclick=()=>{ addToCart(b); };
+          btnWrap.appendChild(btn);
+        } else {
+          btnWrap.appendChild(el('span',{},'Not available'));
+        }
+        card.appendChild(btnWrap);
+        grid.appendChild(card);
+      });
+      content.appendChild(grid);
+    }
+  } catch(e){ console.error(e); }
+}
+
+// Cart
+function addToCart(b){ 
+  if(cart.find(x=>x.id===b.id)) return alert('Already in cart');
+  if(cart.length>=3) return alert('Max 3 books'); 
+  cart.push(b); renderCart(); 
+}
+function removeFromCart(id){ cart = cart.filter(x=>x.id!==id); renderCart(); }
+
+// Load borrows
+async function loadBorrows(){
+  try{
+    const r = await fetch(API+`/books/user/${currentUser.id}/borrows`); 
+    const j = await r.json();
+    window._borrows = j.borrows||[];
+    renderCart();
+  } catch(e){ console.error(e);}
+}
+
+// Render cart and borrows
+function renderCart(){
+  document.getElementById('view-cart').textContent = 'Cart ('+cart.length+')';
+  const sec = document.getElementById('cart-section'); sec.innerHTML='';
+  sec.appendChild(el('h3',{},'Your Cart'));
+  if(cart.length===0) sec.appendChild(el('div',{},'No items'));
+  cart.forEach(b=>{
+    const row = el('div', {style:'display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding:6px;border:1px solid #eee;border-radius:6px;'});
+    row.appendChild(el('div',{},b.title));
+    const rm = el('div');
+    const rbtn = el('button',{},'Remove'); rbtn.onclick=()=>removeFromCart(b.id);
+    rm.appendChild(rbtn);
+    row.appendChild(rm);
+    sec.appendChild(row);
+  });
+  const checkout = el('button', {style:'margin-top:8px;'}, 'Checkout');
+  checkout.onclick = async ()=>{
+    try{
+      const res = await fetch(API+'/borrow/checkout',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ userId: currentUser.id, bookIds: cart.map(x=>x.id) })
+      });
+      const j = await res.json();
+      if(!res.ok){ alert(j.msg || 'Checkout failed'); return; }
+      alert('Checked out! Due in 7 days.');
+      cart = [];
+      await loadBooks(); await loadBorrows();
+      renderCart();
+    } catch(e){ console.error(e);}
+  };
+  sec.appendChild(checkout);
+
+  sec.appendChild(el('h3', {style:'marginTop:20px;'}, 'Your Current Borrows'));
+  const borrows = window._borrows || [];
+  if(borrows.length===0) sec.appendChild(el('div',{},'None'));
+  borrows.forEach(b=>{
+    const d = new Date(b.due_at).toLocaleDateString();
+    const card = el('div', {style:'padding:8px;border:1px solid #eee;border-radius:8px;margin-top:8px;'}, b.title + ' — due ' + d);
+    sec.appendChild(card);
+  });
+}
+
+// Initialize
+showLogin();
+</script>
+
+</body>
+</html>
